@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Induction Heads in Transformers</title>
+    <style>
+        body { max-width: 680px; text-align: center; margin: 40px auto; padding: 0 12px; }
+        button { background: #0969da; color: white; border: 0; border-radius: 5px;
+                 padding: 14px 26px; font-size: 16px; cursor: pointer; }
+        button:hover { background: #0557b7; }
+        #tokens { font: bold clamp(16px, 4vw, 22px) monospace; line-height: 1.8; }
+        table { margin: 18px auto; border-collapse: collapse; }
+        th, td { padding: 8px; border-bottom: 1px solid #ddd; }
+        select { font-size: 16px; }
+        a { color: #075ebd; }
+    </style>
+    <script defer src="demo.js"></script>
+</head>
+<body>
+    <h1>Induction Heads in Transformers</h1>
+    <p>The first three numbers repeat. Can the model predict what comes next?</p>
+    <button disabled>Next example</button>
+    <div id="example" hidden>
+        <p id="tokens"></p>
+        <label>Disable
+            <select id="head">
+                <option value="both">Both layer 2 heads</option>
+                <option value="L1H1">Layer 1, head 1</option>
+                <option value="L1H2">Layer 1, head 2</option>
+                <option value="L2H1">Layer 2, head 1</option>
+                <option value="L2H2">Layer 2, head 2</option>
+            </select>
+        </label>
+        <table aria-live="polite">
+            <thead><tr><th>Model</th><th>Prediction</th><th>Probability of <span id="target"></span></th></tr></thead>
+            <tbody id="results"></tbody>
+        </table>
+    </div>
+    <p id="note">Loading saved predictions...</p>
+    <p><a href="attention.png">Attention maps</a> &middot;
+       <a href="ablation.png">Ablation results</a> &middot;
+       <a href="https://github.com/zach-kidwell/InductionHeadsInTransformers">GitHub</a></p>
+</body>
+</html>
