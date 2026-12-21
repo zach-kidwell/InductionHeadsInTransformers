@@ -1,6 +1,6 @@
 # Induction Heads in Transformers
 
-[Try the demo](https://zach-kidwell.github.io/InductionHeadsInTransformers/) | [Open the notebook](induction_heads.ipynb)
+[Try the demo](https://zach-kidwell.github.io/InductionHeadsInTransformers/)
 
 I trained a small transformer to predict the next token in random sequences that repeat. If the model sees `12 7 31 12`, can it use the first occurrence of `12` to predict `7`?
 
@@ -12,22 +12,22 @@ Each training example repeats a random block of 8 to 20 tokens from a vocabulary
 
 ## Results
 
-I tested 1,024 new sequences with 16 tokens per block. I scored the 15 predictions within each block, excluding the transition between blocks. Accuracy was **1.55% on the first copy and 99.49% on the second**. When I replaced the second copy with unrelated tokens, accuracy was 1.68%.
+I tested 1,024 sequences and scored 15 predictions per block. The model got 1.55% right on the first block and 99.49% when it repeated. With an unrelated second block, it got 1.68% right.
 
-An induction head looks at the token that followed an earlier match. In the example above, that's the attention from the second `12` to `7`. I measured the average attention weight on that position, then zeroed each head's output before the output projection and ran the same inputs again.
+I disabled each head and tested the same sequences again. I also tried putting seven random tokens between the two copies.
 
-| Head | Attention to earlier successor | Accuracy with head disabled |
+| Head disabled | Accuracy without a gap | Accuracy with a 7-token gap |
 | --- | ---: | ---: |
-| Layer 1, head 1 | 0.15% | 94.39% |
-| Layer 1, head 2 | 1.56% | 74.85% |
-| Layer 2, head 1 | 94.59% | 88.14% |
-| Layer 2, head 2 | 95.80% | 97.77% |
+| None | 99.49% | 60.29% |
+| Layer 1, head 1 | 94.39% | 54.56% |
+| Layer 1, head 2 | 74.85% | 2.53% |
+| Layer 2, head 1 | 88.14% | 66.26% |
+| Layer 2, head 2 | 97.77% | 27.95% |
+| Both layer 2 heads | 1.53% | 1.54% |
 
-Both second-layer heads showed the induction pattern. Disabling both dropped accuracy to **1.53%**, close to random guessing (1.56%). Each head could still do much of the work when the other was disabled.
+In the example above, an induction head would look from the second `12` back to the `7` that followed the first one. On repeats without a gap, the two heads in layer 2 put 94.59% and 95.80% of their attention on that position on average.
 
-The model was sensitive to distance. Inserting seven random tokens between copies put them 23 positions apart, outside the training range. Accuracy fell to 60.29%. These results are from one training run on synthetic sequences.
-
-[Attention maps](docs/attention.png) | [Ablation plot](docs/ablation.png) | [Raw results](results.csv)
+Disabling both brought accuracy down to about the same as guessing (1 in 64). With the gap, disabling just the first head in layer 2 actually improved accuracy. The copies were 23 tokens apart, farther than anything the model saw during training.
 
 ## Run it
 
@@ -38,6 +38,6 @@ I used Python 3.12. From the project folder, install the dependencies and run th
     python -m unittest
     jupyter notebook induction_heads.ipynb
 
-Run `python train.py` to train from scratch. It saves weights every 500 steps and replaces `checkpoints/model.pt` at the end. Run `python evaluate.py` again to update the results and plots.
+Run `python train.py` to train from scratch. It saves weights every 500 steps and replaces `checkpoints/model.pt` at the end. Run `python evaluate.py` again to update `results.csv`. The notebook shows the attention heatmaps.
 
 The demo shows 64 saved examples with distinct tokens in the first block so the pattern is easy to follow. Run `python export_demo.py` to regenerate them.

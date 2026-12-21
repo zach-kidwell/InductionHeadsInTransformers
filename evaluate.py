@@ -1,5 +1,4 @@
 import csv
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -55,53 +54,43 @@ def evaluate(model, length=16, gap=0, seed=123):
 
 def heatmap(patterns, tokens):
     labels = [str(int(t)) for t in tokens]
-    fig, axes = plt.subplots(2, HEADS, figsize=(9, 8), layout="constrained")
+    fig, axes = plt.subplots(2, HEADS, figsize=(7, 6), layout="constrained")
     for layer, weights in enumerate(patterns):
         for head in range(HEADS):
             ax = axes[layer, head]
             matrix = weights[0, head].detach().cpu().numpy()
             ticks = np.arange(len(labels))
-            image = ax.imshow(matrix, vmin=0, vmax=1, cmap="Blues")
+            image = ax.imshow(matrix, vmin=0, vmax=1, cmap="Greys", interpolation="nearest")
             ax.set_xticks(ticks, labels, fontsize=8, rotation=90)
             ax.set_yticks(ticks, labels, fontsize=8)
             ax.set_title(f"Layer {layer + 1}, head {head + 1}")
-            ax.set_xlabel("Token attended to")
-            ax.set_ylabel("Current token")
             ax.axhline(len(labels) / 2 - 0.5, color="grey", lw=0.7)
+    fig.supxlabel("Token attended to")
+    fig.supylabel("Current token")
     fig.colorbar(image, ax=axes, shrink=0.65, label="Attention weight")
     return fig
 
 
-def ablation_plot(rows):
-    fig, ax = plt.subplots(figsize=(6, 3), layout="constrained")
-    changes = [row["drop_pp"] for row in rows]
-    bars = ax.bar([row["head"] for row in rows], changes, color="#2563aa")
-    ax.bar_label(bars, fmt="%.2f", padding=3)
-    ax.margins(y=0.2)
-    ax.axhline(0, color="black", lw=0.7)
-    ax.set_ylabel("Accuracy drop (percentage points)")
-    ax.set_xlabel("Head disabled")
-    return fig
+def print_results(first, repeat, unrelated, both, rows):
+    print(f"First block: {first:.2%}   Repeat: {repeat:.2%}   Unrelated: {unrelated:.2%}")
+    print("Head    Induction    Control    Accuracy without head")
+    for row in rows:
+        print(f"{row['head']}    {row['induction']:9.2%}   {row['control']:8.2%}   {row['ablated']:22.2%}")
+    print(f"Both layer 2 heads disabled: {both:.2%}")
 
 
 if __name__ == "__main__":
     torch.set_num_threads(4)
     model = load_model()
-    Path("docs").mkdir(exist_ok=True)
     with open("results.csv", "w", newline="") as file:
         writer = csv.writer(file)
-        writer.writerow(["gap", "first", "repeat", "unrelated", "both_l2_off", "head", "previous",
-                         "induction", "control", "ablated", "drop_pp"])
+        writer.writerow(["Gap in tokens", "Head disabled", "Accuracy", "Induction score", "Control score"])
         for gap in [0, 7]:
             first, base, unrelated, both, rows = evaluate(model, gap=gap)
-            print(f"Gap {gap}: first {first:.2%}, repeat {base:.2%}, unrelated {unrelated:.2%}, both L2 off {both:.2%}")
+            print(f"\nGap of {gap} tokens")
+            print_results(first, base, unrelated, both, rows)
+            writer.writerow([gap, "None", f"{base:.2%}", "", ""])
             for row in rows:
-                print(row["head"], " ".join(f"{v:.4f}" for v in list(row.values())[1:]))
-                writer.writerow([gap, first, base, unrelated, both, *row.values()])
-            if gap == 0:
-                ablation_plot(rows).savefig("docs/ablation.png", dpi=140)
-
-    example, _ = dataset(count=1, length=8)
-    with torch.no_grad():
-        _, patterns = model(example)
-    heatmap(patterns, example[0]).savefig("docs/attention.png", dpi=140)
+                writer.writerow([gap, row["head"], f"{row['ablated']:.2%}",
+                                 f"{row['induction']:.2%}", f"{row['control']:.2%}"])
+            writer.writerow([gap, "Both layer 2 heads", f"{both:.2%}", "", ""])
